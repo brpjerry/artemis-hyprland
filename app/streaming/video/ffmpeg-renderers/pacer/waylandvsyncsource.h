@@ -34,5 +34,9 @@ private:
 
     // A frame callback request waiting for a commit of m_Surface
     std::atomic<bool> m_CommitPending;
+
+    // Logged at teardown: how often a commit had to wait for rendering
+    std::atomic<int> m_Commits;
+    std::atomic<int> m_DeferredCommits;
 };
 

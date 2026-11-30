@@ -15,13 +15,19 @@ WaylandVsyncSource::WaylandVsyncSource(Pacer* pacer)
       m_Display(nullptr),
       m_Surface(nullptr),
       m_Callback(nullptr),
-      m_CommitPending(false)
+      m_CommitPending(false),
+      m_Commits(0),
+      m_DeferredCommits(0)
 {
 
 }
 
 WaylandVsyncSource::~WaylandVsyncSource()
 {
+    SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
+                "Wayland vsync source: %d of %d frame callback commits waited for rendering",
+                m_DeferredCommits.load(), m_Commits.load());
+
     if (m_Callback != nullptr) {
         wl_callback_destroy(m_Callback);
         wl_display_roundtrip(m_Display);
@@ -99,6 +105,7 @@ void WaylandVsyncSource::commitIfPending()
 
     if (m_CommitPending.exchange(false)) {
         wl_surface_commit(m_Surface);
+        m_Commits++;
     }
 
     m_Pacer->releaseRenderLock();
@@ -109,6 +116,7 @@ void WaylandVsyncSource::renderLockReleased()
     // m_CommitPending is set before commitIfPending() tries the lock, so a
     // request that found the lock taken by this frame's rendering is seen here
     if (m_CommitPending) {
+        m_DeferredCommits++;
         commitIfPending();
         wl_display_flush(m_Display);
     }
