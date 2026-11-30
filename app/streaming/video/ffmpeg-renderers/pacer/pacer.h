@@ -27,6 +27,12 @@ public:
         SDL_assert(false);
         return false;
     }
+
+    // Called with Pacer's frame queue lock held each time the renderer's
+    // render lock is released after rendering a frame or updating renderer
+    // state (Pacer::notifyRenderLockReleased()). It must not block or take
+    // the frame queue lock.
+    virtual void renderLockReleased() {}
 };
 
 class Pacer
@@ -43,6 +49,16 @@ public:
     void signalVsync();
 
     void renderOnMainThread();
+
+    // The renderer's render lock (see IFFmpegRenderer::acquireRenderLock()),
+    // for vsync sources that touch the window's surface outside rendering
+    bool tryAcquireRenderLock();
+
+    void releaseRenderLock();
+
+    // Call after releasing the renderer's render lock outside renderFrame(),
+    // so the vsync source can finish work the lock held up
+    void notifyRenderLockReleased();
 
 private:
     static int vsyncThread(void* context);

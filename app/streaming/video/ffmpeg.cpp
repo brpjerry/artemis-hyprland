@@ -109,6 +109,11 @@ void FFmpegVideoDecoder::setHdrMode(bool enabled)
     m_FrontendRenderer->acquireRenderLock();
     m_FrontendRenderer->setHdrMode(enabled);
     m_FrontendRenderer->releaseRenderLock();
+
+    // A frame callback commit may have waited for the lock
+    if (m_Pacer != nullptr) {
+        m_Pacer->notifyRenderLockReleased();
+    }
 }
 
 bool FFmpegVideoDecoder::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info)
@@ -118,6 +123,11 @@ bool FFmpegVideoDecoder::notifyWindowChanged(PWINDOW_STATE_CHANGE_INFO info)
     m_FrontendRenderer->acquireRenderLock();
     ret = m_FrontendRenderer->notifyWindowChanged(info);
     m_FrontendRenderer->releaseRenderLock();
+
+    // A frame callback commit may have waited for the lock
+    if (m_Pacer != nullptr) {
+        m_Pacer->notifyRenderLockReleased();
+    }
 
     return ret;
 }
