@@ -23,7 +23,7 @@ public:
 private:
     static void frameDone(void* data, struct wl_callback* oldCb, uint32_t time);
 
-    void commitIfPending();
+    bool commitIfPending();
 
     static const struct wl_callback_listener s_FrameListener;
 
@@ -35,7 +35,9 @@ private:
     // A frame callback request waiting for a commit of m_Surface
     std::atomic<bool> m_CommitPending;
 
-    // Logged at teardown: how often a commit had to wait for rendering
+    // Logged at teardown: all frame callback commits, and those made by
+    // renderLockReleased() for a request that was pending when the render
+    // lock came free
     std::atomic<int> m_Commits;
     std::atomic<int> m_DeferredCommits;
 };

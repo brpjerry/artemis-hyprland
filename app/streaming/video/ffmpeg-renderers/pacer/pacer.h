@@ -28,9 +28,10 @@ public:
         return false;
     }
 
-    // Called on the rendering thread, with Pacer's frame queue lock held,
-    // each time Pacer releases the renderer's render lock after rendering
-    // a frame. It must not block or take the frame queue lock.
+    // Called with Pacer's frame queue lock held each time the renderer's
+    // render lock is released after rendering a frame or updating renderer
+    // state (Pacer::notifyRenderLockReleased()). It must not block or take
+    // the frame queue lock.
     virtual void renderLockReleased() {}
 };
 
@@ -54,6 +55,10 @@ public:
     bool tryAcquireRenderLock();
 
     void releaseRenderLock();
+
+    // Call after releasing the renderer's render lock outside renderFrame(),
+    // so the vsync source can finish work the lock held up
+    void notifyRenderLockReleased();
 
 private:
     static int vsyncThread(void* context);

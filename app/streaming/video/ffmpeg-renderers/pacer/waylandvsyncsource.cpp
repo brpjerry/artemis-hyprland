@@ -25,7 +25,7 @@ WaylandVsyncSource::WaylandVsyncSource(Pacer* pacer)
 WaylandVsyncSource::~WaylandVsyncSource()
 {
     SDL_LogInfo(SDL_LOG_CATEGORY_APPLICATION,
-                "Wayland vsync source: %d of %d frame callback commits waited for rendering",
+                "Wayland vsync source: %d of %d frame callback commits were made after the render lock came free",
                 m_DeferredCommits.load(), m_Commits.load());
 
     if (m_Callback != nullptr) {
@@ -96,28 +96,32 @@ void WaylandVsyncSource::frameDone(void* data, struct wl_callback* oldCb, uint32
 // client (wp_linux_drm_syncobj_surface_v1 error 3, "Missing buffer"). So we
 // commit only while holding the renderer's render lock, which renderFrame(),
 // setHdrMode() and notifyWindowChanged() hold. When it's taken, the request
-// waits for Pacer to release the lock after rendering (renderLockReleased()).
-void WaylandVsyncSource::commitIfPending()
+// stays pending, and each of those paths calls renderLockReleased() (through
+// Pacer::notifyRenderLockReleased()) once it releases the lock.
+//
+// Returns whether this call made the commit.
+bool WaylandVsyncSource::commitIfPending()
 {
     if (!m_Pacer->tryAcquireRenderLock()) {
-        return;
+        return false;
     }
 
-    if (m_CommitPending.exchange(false)) {
+    const bool pending = m_CommitPending.exchange(false);
+    if (pending) {
         wl_surface_commit(m_Surface);
         m_Commits++;
     }
 
     m_Pacer->releaseRenderLock();
+    return pending;
 }
 
 void WaylandVsyncSource::renderLockReleased()
 {
-    // m_CommitPending is set before commitIfPending() tries the lock, so a
-    // request that found the lock taken by this frame's rendering is seen here
-    if (m_CommitPending) {
+    // The requester sets m_CommitPending before it tries the lock, so a
+    // request that found the lock taken by whoever just released it is seen here
+    if (m_CommitPending && commitIfPending()) {
         m_DeferredCommits++;
-        commitIfPending();
         wl_display_flush(m_Display);
     }
 }

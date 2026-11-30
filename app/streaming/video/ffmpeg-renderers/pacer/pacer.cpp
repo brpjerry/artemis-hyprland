@@ -389,6 +389,14 @@ void Pacer::releaseRenderLock()
     m_VsyncRenderer->releaseRenderLock();
 }
 
+void Pacer::notifyRenderLockReleased()
+{
+    QMutexLocker locker(&m_FrameQueueLock);
+    if (m_VsyncSource != nullptr) {
+        m_VsyncSource->renderLockReleased();
+    }
+}
+
 void Pacer::renderFrame(AVFrame* frame)
 {
     // Count time spent in Pacer's queues
@@ -399,13 +407,8 @@ void Pacer::renderFrame(AVFrame* frame)
     m_VsyncRenderer->acquireRenderLock();
     m_VsyncRenderer->renderFrame(frame);
     m_VsyncRenderer->releaseRenderLock();
-    {
-        QMutexLocker locker(&m_FrameQueueLock);
-        if (m_VsyncSource != nullptr) {
-            m_VsyncSource->renderLockReleased();
-        }
-    }
     uint64_t afterRender = LiGetMicroseconds();
+    notifyRenderLockReleased();
 
     m_VideoStats->totalRenderTimeUs += (afterRender - beforeRender);
     m_VideoStats->renderedFrames++;
