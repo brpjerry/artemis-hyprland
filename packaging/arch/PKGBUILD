@@ -36,15 +36,12 @@ depends=(
   # a library update that would break the installed client instead of
   # leaving it failing with "error while loading shared libraries".
   'libavcodec.so'
-  'libavformat.so'
   'libavutil.so'
   'libcrypto.so'
   'libEGL.so'
-  'libGLX.so'
   'libOpenGL.so'
   'libopus.so'
   'libplacebo.so'
-  'libssl.so'
   'libswscale.so'
   'libva.so'
   'libva-drm.so'
