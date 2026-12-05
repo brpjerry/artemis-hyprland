@@ -105,10 +105,10 @@ make -j$(nproc)
 GitHub Actions builds only the Arch Linux x86_64 package (see
 [`packaging/arch/README.md`](../packaging/arch/README.md)):
 
-- `arch-package.yml` builds it on pushes to `main`, on pull requests and on
+- `ci.yml` builds and checks it on pushes to `main`, on pull requests and on
   demand, and uploads it as a workflow artifact.
-- `release-arch.yml` publishes it, with a pacman repository database, to the
-  GitHub release of each `v*` tag.
+- `release.yml` publishes it with `SHA256SUMS` to the GitHub release of each
+  `v*` tag (including `vX.Y.Z-2` Arch rebuild tags).
 
 The other platforms above are not built in CI; their instructions are kept
 for local builds.

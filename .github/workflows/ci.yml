@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      pkgver:
+        description: Optional pkgver override
+        type: string
+        default: ''
+      pkgrel:
+        description: Optional pkgrel override
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build (defaults to triggering ref)
+        type: string
+        default: ''
+      pkgver:
+        description: Package version override (release builds)
+        type: string
+        default: ''
+      pkgrel:
+        description: Package release override (release builds)
+        type: string
+        default: ''
+      release-mode:
+        description: Whether this run is building release artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Build Arch package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify version sync
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          app_ver = Path("app/version.txt").read_text(encoding="utf-8").strip()
+          pkgbuild = Path("packaging/arch/PKGBUILD").read_text(encoding="utf-8")
+          match = re.search(r"^pkgver=(['\"]?)([^'\"\s#]+)\1", pkgbuild, re.MULTILINE)
+          if not app_ver or not match:
+              raise SystemExit("Failed to parse app/version.txt or packaging/arch/PKGBUILD pkgver")
+          pkg_ver = match.group(2)
+          if app_ver != pkg_ver:
+              raise SystemExit(
+                  f"Version mismatch: app/version.txt={app_ver!r} != packaging/arch/PKGBUILD pkgver={pkg_ver!r}"
+              )
+          print(f"Version sync OK: {app_ver}")
+          PY
+
+      - name: Lint packaging scripts
+        run: shellcheck packaging/arch/check.sh
+
+      - name: Build Arch Linux package
+        uses: brpjerry/workflows/actions/arch-build@087c3641dcdb1bdb30f7f7c556433b45c75442eb
+        with:
+          pkgbuild-dir: packaging/arch
+          output-dir: dist
+          source-mode: git-local
+          pkgver: ${{ inputs.pkgver }}
+          pkgrel: ${{ inputs.pkgrel }}
+
+      - name: Upload built package artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.release-mode && 'release-arch' || 'ci-arch' }}
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  check:
+    name: Check Arch package
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Download built package artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.release-mode && 'release-arch' || 'ci-arch' }}
+          path: dist
+
+      - name: Verify Arch Linux package
+        uses: brpjerry/workflows/actions/arch-check@087c3641dcdb1bdb30f7f7c556433b45c75442eb
+        with:
+          packages-dir: dist
+          check-script: packaging/arch/check.sh
+          check-source-revision: 'true'
+          check-license: 'true'
+          run-namcap: 'true'

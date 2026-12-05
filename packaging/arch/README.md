@@ -1,53 +1,54 @@
 # Arch Linux package
 
-`PKGBUILD` builds the `artemis-hyprland` pacman package from this source tree.
-It provides `artemis-qt` and conflicts with both `artemis-qt` and
-`artemis-qt-git`.
+`PKGBUILD` builds the `artemis-hyprland` pacman package. It provides
+`artemis-qt` and conflicts with both `artemis-qt` and `artemis-qt-git`.
 
 ## CI and releases
 
-- **CI:** `.github/workflows/arch-package.yml` builds the package on pushes
-  to `main` and on pull requests, and uploads it as a workflow artifact. It
-  can also be run by hand on any branch from the Actions tab. CI versions look
-  like `0.6.7.r1234.gabcdef12`; CI builds never publish a release.
-- **Releases:** push a tag `v<version>` (e.g. `v0.6.8`). `release-arch.yml`
-  builds the package with that version and attaches it to the tag's GitHub
-  release, together with `SHA256SUMS` and a pacman repository database
-  (`artemis-hyprland.db` / `.files`). To rebuild an existing tag (e.g. after
-  an Arch library soname bump), run the workflow by hand with the tag and a
-  `pkgrel` higher than any already published; it refuses anything lower. A
-  rebuild replaces the tag's database, so leave immutable releases off in the
-  repository settings.
-- Bump `app/version.txt` before tagging; the app reports that version.
+- **CI:** `.github/workflows/ci.yml` verifies version sync between
+  `app/version.txt` and `packaging/arch/PKGBUILD`, builds the package inside a
+  clean Arch Linux container via `brpjerry/workflows/actions/arch-build`
+  (`git-local` mode), runs clean-container installation, `pacman -Qkk`,
+  `namcap`, desktop-file validation, and `packaging/arch/check.sh` via
+  `brpjerry/workflows/actions/arch-check`, and uploads the built package as a
+  workflow artifact (`ci-arch`).
+- **Releases:** push a tag `v<version>` (e.g. `v0.7.2`) to publish
+  `artemis-hyprland-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst` and a unified
+  `SHA256SUMS` to GitHub Releases via `.github/workflows/release.yml`. Both
+  `app/version.txt` and `packaging/arch/PKGBUILD` must match the tag;
+  mismatches fail preflight.
+- **Rebuilds:** to rebuild an existing release (for example, after an Arch
+  library soname bump), push an immutable rebuild tag `v<version>-<pkgrel>`
+  with `pkgrel >= 2` (e.g. `v0.7.2-2`) pointing at the same commit. Preflight
+  and `arch-build` stamp the new `pkgrel` automatically without mutating
+  earlier releases. You can also trigger `release.yml` manually via
+  `workflow_dispatch` with an existing tag.
 
-The releases can be used directly as a pacman repository (packages are unsigned):
+## Installing from Releases
 
-```ini
-[artemis-hyprland]
-SigLevel = Optional
-Server = https://github.com/brpjerry/artemis-hyprland/releases/latest/download
+Download the `artemis-hyprland-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst` package
+and `SHA256SUMS` from [GitHub Releases](https://github.com/brpjerry/artemis-hyprland/releases),
+verify the checksum, and install with `pacman -U`:
+
+```sh
+sha256sum -c SHA256SUMS
+sudo pacman -U ./artemis-hyprland-*.pkg.tar.zst
 ```
 
 ## Building locally
 
-The same script CI uses, in a disposable container. Run it from the root of a
-standalone, full Git clone (not a linked worktree or a shallow clone): the
-script uses the clone's `.git` directory to initialize submodules and count
-commits.
-
-```sh
-mkdir -p packaging/arch/out
-podman run --rm -v "$PWD:/src:ro" -v "$PWD/packaging/arch/out:/out" \
-    docker.io/library/archlinux:base-devel /src/packaging/arch/build-in-container.sh /out
-```
-
-Set `-e ARTEMIS_PKGVER=0.6.8 -e ARTEMIS_PKGREL=1` to build a release version.
-The script copies the tree and initializes the submodules it needs itself.
-
-Or directly on an Arch system, with the submodules initialized:
+On Arch Linux, a plain `makepkg` builds the tagged release `v$pkgver` from
+GitHub:
 
 ```sh
 cd packaging/arch && makepkg -si
 ```
 
-`makepkg` updates `pkgver=` in the PKGBUILD as it builds; don't commit that.
+To build the current local commit instead (matching CI's `git-local` mode):
+
+```sh
+cd packaging/arch
+_source="git+file://$(git rev-parse --show-toplevel)" \
+  _ref="commit=$(git rev-parse HEAD)" \
+  makepkg -si
+```
