@@ -38,7 +38,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ inputs.release-mode && github.run_id || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -57,24 +57,33 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Keep ref in sync with the brpjerry/workflows action pins below.
+      - name: Checkout shared version checker
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: brpjerry/workflows
+          ref: 087c3641dcdb1bdb30f7f7c556433b45c75442eb
+          path: .workflows-tools
+          sparse-checkout: /scripts/preflight.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
       - name: Verify version sync
         run: |
-          python3 - <<'PY'
-          import re
-          from pathlib import Path
+          python3 .workflows-tools/scripts/preflight.py --check-sync \
+            --manifest-path app/version.txt \
+            --manifest-format plain \
+            --pkgbuild-path packaging/arch/PKGBUILD
+          rm -rf -- .workflows-tools
 
-          app_ver = Path("app/version.txt").read_text(encoding="utf-8").strip()
-          pkgbuild = Path("packaging/arch/PKGBUILD").read_text(encoding="utf-8")
-          match = re.search(r"^pkgver=(['\"]?)([^'\"\s#]+)\1", pkgbuild, re.MULTILINE)
-          if not app_ver or not match:
-              raise SystemExit("Failed to parse app/version.txt or packaging/arch/PKGBUILD pkgver")
-          pkg_ver = match.group(2)
-          if app_ver != pkg_ver:
-              raise SystemExit(
-                  f"Version mismatch: app/version.txt={app_ver!r} != packaging/arch/PKGBUILD pkgver={pkg_ver!r}"
-              )
-          print(f"Version sync OK: {app_ver}")
-          PY
+      - name: Derive CI snapshot version
+        if: ${{ !inputs.release-mode && !inputs.pkgver }}
+        id: snapshot
+        run: |
+          version="$(tr -d '\r\n' < app/version.txt)"
+          count="$(git rev-list --count HEAD)"
+          commit="$(git rev-parse --short=8 HEAD)"
+          printf 'pkgver=%s.r%s.g%s\n' "${version//-/}" "$count" "$commit" >> "$GITHUB_OUTPUT"
 
       - name: Build Arch Linux package
         uses: brpjerry/workflows/actions/arch-build@087c3641dcdb1bdb30f7f7c556433b45c75442eb
@@ -82,7 +91,7 @@ jobs:
           pkgbuild-dir: packaging/arch
           output-dir: dist
           source-mode: git-local
-          pkgver: ${{ inputs.pkgver }}
+          pkgver: ${{ inputs.pkgver || steps.snapshot.outputs.pkgver }}
           pkgrel: ${{ inputs.pkgrel }}
 
       - name: Upload built package artifact
@@ -101,7 +110,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release-mode && github.sha || needs.build.outputs.commit }}
+          ref: ${{ needs.build.outputs.commit }}
           persist-credentials: false
 
       - name: Lint packaging scripts

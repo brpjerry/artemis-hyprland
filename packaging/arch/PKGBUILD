@@ -1,8 +1,7 @@
 # Arch Linux package for artemis-hyprland.
 #
-# A plain `makepkg` builds the release tag v$pkgver from GitHub. To build a
-# local commit instead (as CI does via brpjerry/workflows arch-build git-local):
-#   _source="git+file://$PWD" _ref="commit=$(git rev-parse HEAD)" makepkg
+# A plain `makepkg` builds the release tag v$pkgver from GitHub.
+# See packaging/arch/README.md to build a local commit with _source and _ref.
 
 pkgname=artemis-hyprland
 pkgver=0.7.2
@@ -89,10 +88,10 @@ package() {
   make INSTALL_ROOT="$pkgdir" install
 
   local rev=""
-  if [[ -f "$srcdir/artemis/.source-revision" ]]; then
+  if [[ -e "$srcdir/artemis/.git" ]]; then
+    rev="$(git -C "$srcdir/artemis" rev-parse --verify 'HEAD^{commit}')"
+  elif [[ -f "$srcdir/artemis/.source-revision" ]]; then
     rev="$(tr -d '\r\n' < "$srcdir/artemis/.source-revision")"
-  elif git -C "$srcdir/artemis" rev-parse --verify HEAD >/dev/null 2>&1; then
-    rev="$(git -C "$srcdir/artemis" rev-parse HEAD)"
   fi
   if [[ -n "$rev" ]]; then
     install -dm755 "$pkgdir/usr/share/doc/$pkgname"
