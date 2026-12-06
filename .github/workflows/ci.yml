@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      pkgver:
+        description: Optional pkgver override
+        type: string
+        default: ''
+      pkgrel:
+        description: Optional pkgrel override
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      ref:
+        description: Git ref to build (defaults to triggering ref)
+        type: string
+        default: ''
+      pkgver:
+        description: Package version override (release builds)
+        type: string
+        default: ''
+      pkgrel:
+        description: Package release override (release builds)
+        type: string
+        default: ''
+      release-mode:
+        description: Whether this run is building release artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  arch:
+    name: Arch package
+    uses: brpjerry/workflows/.github/workflows/arch-package.yml@be3d609ba3bac242ce7d7badbd2eed3fb5e75e22
+    with:
+      ref: ${{ inputs.ref }}
+      submodules: recursive
+      version-sync-manifest: app/version.txt
+      version-sync-format: plain
+      version-sync-pkgbuild: packaging/arch/PKGBUILD
+      snapshot-pkgver-file: app/version.txt
+      source-mode: git-local
+      pkgver: ${{ inputs.pkgver }}
+      pkgrel: ${{ inputs.pkgrel }}
+      check-script: packaging/arch/check.sh
+      check-source-revision: true
+      release-mode: ${{ inputs.release-mode == true }}

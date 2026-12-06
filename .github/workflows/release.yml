@@ -1,0 +1,55 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag containing the migrated Arch packaging (e.g. v0.7.3 or v0.7.3-2)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Preflight
+    uses: brpjerry/workflows/.github/workflows/release-preflight.yml@be3d609ba3bac242ce7d7badbd2eed3fb5e75e22
+    with:
+      dispatch-tag: ${{ inputs.tag }}
+      manifest-path: app/version.txt
+      manifest-format: plain
+      pkgbuild-path: packaging/arch/PKGBUILD
+      allow-pkgrel-override: true
+
+  build:
+    name: Build and check
+    needs: preflight
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.preflight.outputs.commit }}
+      pkgver: ${{ needs.preflight.outputs.pkgver }}
+      pkgrel: ${{ needs.preflight.outputs.pkgrel }}
+      release-mode: true
+
+  publish:
+    name: Publish release
+    needs:
+      - preflight
+      - build
+    permissions:
+      contents: write
+    uses: brpjerry/workflows/.github/workflows/release-publish.yml@be3d609ba3bac242ce7d7badbd2eed3fb5e75e22
+    with:
+      tag: ${{ needs.preflight.outputs.tag }}
+      commit: ${{ needs.preflight.outputs.commit }}
+      title: artemis-hyprland ${{ needs.preflight.outputs.tag }}
+      notes-file: ${{ needs.preflight.outputs.notes-file }}
+      prerelease: ${{ needs.preflight.outputs.prerelease == 'true' }}
