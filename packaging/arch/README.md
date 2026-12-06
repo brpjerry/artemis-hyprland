@@ -40,7 +40,7 @@ into an empty directory, verify the exact downloaded package checksum, and
 install it with `pacman -U`:
 
 ```sh
-pkg=artemis-hyprland-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst
+pkg=artemis-hyprland-0.7.3-1-x86_64.pkg.tar.zst  # Replace with the filename you downloaded.
 awk -v pkg="$pkg" '$2 == pkg' SHA256SUMS | sha256sum -c - && sudo pacman -U "./$pkg"
 ```
 
