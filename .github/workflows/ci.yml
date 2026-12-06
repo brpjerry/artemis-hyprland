@@ -33,6 +33,10 @@ on:
         description: Whether this run is building release artifacts
         type: boolean
         default: false
+      skip-ci:
+        description: Skip makepkg check() on minor, patch, and Arch rebuild releases
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -44,10 +48,9 @@ concurrency:
 jobs:
   arch:
     name: Arch package
-    uses: brpjerry/workflows/.github/workflows/arch-package.yml@be3d609ba3bac242ce7d7badbd2eed3fb5e75e22
+    uses: brpjerry/workflows/.github/workflows/arch-package.yml@6988ee9056ebf0b152e20ad6b1327476c2768080
     with:
       ref: ${{ inputs.ref }}
-      submodules: recursive
       version-sync-manifest: app/version.txt
       version-sync-format: plain
       version-sync-pkgbuild: packaging/arch/PKGBUILD
@@ -55,6 +58,7 @@ jobs:
       source-mode: git-local
       pkgver: ${{ inputs.pkgver }}
       pkgrel: ${{ inputs.pkgrel }}
+      nocheck: ${{ inputs.skip-ci == true }}
       check-script: packaging/arch/check.sh
       check-source-revision: true
       release-mode: ${{ inputs.release-mode == true }}
