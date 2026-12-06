@@ -5,14 +5,13 @@
 
 ## CI and releases
 
-- **CI:** `.github/workflows/ci.yml` verifies version sync between
-  `app/version.txt` and `packaging/arch/PKGBUILD`, derives a unique snapshot
-  version (`<version>.r<count>.g<shortsha>`) for non-release builds, builds the
-  package inside a clean Arch Linux container via
-  `brpjerry/workflows/actions/arch-build` (`git-local` mode), runs
-  clean-container installation, `pacman -Qkk`, `namcap`, desktop-file
-  validation, and `packaging/arch/check.sh` via
-  `brpjerry/workflows/actions/arch-check`, and uploads the built package as a
+- **CI:** `.github/workflows/ci.yml` delegates to the reusable
+  `brpjerry/workflows` `arch-package.yml` workflow, which verifies version sync
+  between `app/version.txt` and `packaging/arch/PKGBUILD`, derives a unique
+  snapshot version (`<version>.r<count>.g<shortsha>`) for non-release builds,
+  builds the package inside a clean Arch Linux container (`git-local` mode),
+  runs clean-container installation, `pacman -Qkk`, `namcap`, desktop-file
+  validation, and `packaging/arch/check.sh`, and uploads the built package as a
   workflow artifact (`ci-arch`).
 - **Releases:** push a tag `v<version>` (e.g. `v0.7.3`) to publish
   `artemis-hyprland-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst` and a unified
@@ -36,11 +35,11 @@ file) before your next `pacman -Syu`. Keep the installed package and use
 
 Download the `artemis-hyprland-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst` package
 and `SHA256SUMS` from the same [GitHub Release](https://github.com/brpjerry/artemis-hyprland/releases)
-into an empty directory, verify the exact downloaded package checksum, and
-install it with `pacman -U`:
+into an empty directory, replace the example filename below with the package
+you downloaded, verify its checksum, and install it with `pacman -U`:
 
 ```sh
-pkg=artemis-hyprland-0.7.3-1-x86_64.pkg.tar.zst  # Replace with the filename you downloaded.
+pkg=artemis-hyprland-0.7.3-1-x86_64.pkg.tar.zst
 awk -v pkg="$pkg" '$2 == pkg' SHA256SUMS | sha256sum -c - && sudo pacman -U "./$pkg"
 ```
 
