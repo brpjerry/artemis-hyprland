@@ -86,11 +86,10 @@ git push origin feature/clipboard-sync
 
 ## CI/CD Integration
 
-- **Arch Linux Package** (`arch-package.yml`) builds the x86_64 pacman
-  package on every pull request and push to `main`, and uploads it as a
-  workflow artifact.
-- **Arch Linux Release** (`release-arch.yml`) publishes the package to the
-  GitHub release of each `v*` tag.
+- **CI** (`ci.yml`) builds and verifies the x86_64 pacman package on every pull
+  request and push to `main`, and uploads it as a workflow artifact.
+- **Release** (`release.yml`) publishes the package and `SHA256SUMS` to the
+  GitHub release of each `v*` tag (including `vX.Y.Z-2` rebuild tags).
 - Other platforms are not built in CI; build and test them locally (see
   `docs/BUILD_SYSTEM.md`).
 

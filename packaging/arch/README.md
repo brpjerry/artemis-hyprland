@@ -1,53 +1,68 @@
 # Arch Linux package
 
-`PKGBUILD` builds the `artemis-hyprland` pacman package from this source tree.
-It provides `artemis-qt` and conflicts with both `artemis-qt` and
-`artemis-qt-git`.
+`PKGBUILD` builds the `artemis-hyprland` pacman package. It provides
+`artemis-qt` and conflicts with both `artemis-qt` and `artemis-qt-git`.
 
 ## CI and releases
 
-- **CI:** `.github/workflows/arch-package.yml` builds the package on pushes
-  to `main` and on pull requests, and uploads it as a workflow artifact. It
-  can also be run by hand on any branch from the Actions tab. CI versions look
-  like `0.6.7.r1234.gabcdef12`; CI builds never publish a release.
-- **Releases:** push a tag `v<version>` (e.g. `v0.6.8`). `release-arch.yml`
-  builds the package with that version and attaches it to the tag's GitHub
-  release, together with `SHA256SUMS` and a pacman repository database
-  (`artemis-hyprland.db` / `.files`). To rebuild an existing tag (e.g. after
-  an Arch library soname bump), run the workflow by hand with the tag and a
-  `pkgrel` higher than any already published; it refuses anything lower. A
-  rebuild replaces the tag's database, so leave immutable releases off in the
-  repository settings.
-- Bump `app/version.txt` before tagging; the app reports that version.
+- **CI:** `.github/workflows/ci.yml` delegates to the reusable
+  `brpjerry/workflows` `arch-package.yml` workflow, which verifies version sync
+  between `app/version.txt` and `packaging/arch/PKGBUILD`, derives a unique
+  snapshot version (`<version>.r<count>.g<shortsha>`) for non-release builds,
+  builds the package inside a clean Arch Linux container (`git-local` mode),
+  runs clean-container installation, `pacman -Qkk`, `namcap`, desktop-file
+  validation, and `packaging/arch/check.sh`, and uploads the built package as a
+  workflow artifact (`ci-arch`).
+- **Releases:** push a tag `v<version>` (e.g. `v0.7.3`) to publish
+  `artemis-hyprland-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst` and a unified
+  `SHA256SUMS` to GitHub Releases via `.github/workflows/release.yml`. Both
+  `app/version.txt` and `packaging/arch/PKGBUILD` must match the tag;
+  mismatches fail preflight.
+- **Rebuilds:** for releases cut with `release.yml`, push an immutable rebuild
+  tag such as `v0.7.3-2` at the original release commit (using a new
+  `pkgrel >= 2` for each rebuild). Preflight and `arch-build` stamp the new
+  `pkgrel` automatically without mutating earlier releases. You can also
+  dispatch `release.yml` manually with an existing tag that contains the
+  migrated `PKGBUILD`. The `0.7.2` release and earlier tags use the legacy
+  packaging workflow.
 
-The releases can be used directly as a pacman repository (packages are unsigned):
+## Installing from Releases
 
-```ini
-[artemis-hyprland]
-SigLevel = Optional
-Server = https://github.com/brpjerry/artemis-hyprland/releases/latest/download
+If you previously added the retired `[artemis-hyprland]` pacman repository,
+remove that section from `/etc/pacman.conf` (or its included configuration
+file) before your next `pacman -Syu`. Keep the installed package and use
+`pacman -U` for future updates.
+
+Download the `artemis-hyprland-<pkgver>-<pkgrel>-x86_64.pkg.tar.zst` package
+and `SHA256SUMS` from the same [GitHub Release](https://github.com/brpjerry/artemis-hyprland/releases)
+into an empty directory, replace the example filename below with the package
+you downloaded, verify its checksum, and install it with `pacman -U`:
+
+```sh
+pkg=artemis-hyprland-0.7.3-1-x86_64.pkg.tar.zst
+awk -v pkg="$pkg" '$2 == pkg' SHA256SUMS | sha256sum -c - && sudo pacman -U "./$pkg"
 ```
 
 ## Building locally
 
-The same script CI uses, in a disposable container. Run it from the root of a
-standalone, full Git clone (not a linked worktree or a shallow clone): the
-script uses the clone's `.git` directory to initialize submodules and count
-commits.
-
-```sh
-mkdir -p packaging/arch/out
-podman run --rm -v "$PWD:/src:ro" -v "$PWD/packaging/arch/out:/out" \
-    docker.io/library/archlinux:base-devel /src/packaging/arch/build-in-container.sh /out
-```
-
-Set `-e ARTEMIS_PKGVER=0.6.8 -e ARTEMIS_PKGREL=1` to build a release version.
-The script copies the tree and initializes the submodules it needs itself.
-
-Or directly on an Arch system, with the submodules initialized:
+On Arch Linux, a plain `makepkg` builds the tagged release `v$pkgver` from
+GitHub:
 
 ```sh
 cd packaging/arch && makepkg -si
 ```
 
-`makepkg` updates `pkgver=` in the PKGBUILD as it builds; don't commit that.
+For a prerelease, set `_ref` to its upstream tag when running `makepkg`, for
+example `_ref=tag=v0.8.0-rc.1 makepkg -si` from `packaging/arch`.
+
+To build the current local commit in an isolated build directory (avoiding
+cached release packages and Git mirror origin conflicts):
+
+```sh
+repo=$(git rev-parse --show-toplevel)
+work=$(mktemp -d)
+cp "$repo/packaging/arch/PKGBUILD" "$work/"
+SRCDEST="$work" PKGDEST="$work" BUILDDIR="$work" \
+  _source="git+file://$repo" _ref="commit=$(git rev-parse HEAD)" \
+  makepkg --dir "$work" -si
+```

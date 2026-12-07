@@ -1,6 +1,7 @@
-# Arch Linux package for artemis-hyprland, built from the source tree this
-# PKGBUILD lives in (not from a fresh clone). CI builds it through
-# build-in-container.sh; see README.md for local builds.
+# Arch Linux package for artemis-hyprland.
+#
+# A plain `makepkg` builds the release tag v$pkgver from GitHub.
+# See packaging/arch/README.md to build a local commit with _source and _ref.
 
 pkgname=artemis-hyprland
 pkgver=0.7.2
@@ -9,6 +10,7 @@ pkgdesc="Artemis GameStream client (Moonlight fork with Apollo extras), with Way
 arch=('x86_64')
 url="https://github.com/brpjerry/artemis-hyprland"
 license=('GPL-3.0-or-later')
+options=('!debug')
 depends=(
   'ffmpeg'
   'hicolor-icon-theme'
@@ -33,15 +35,12 @@ depends=(
   # a library update that would break the installed client instead of
   # leaving it failing with "error while loading shared libraries".
   'libavcodec.so'
-  'libavformat.so'
   'libavutil.so'
   'libcrypto.so'
   'libEGL.so'
-  'libGLX.so'
   'libOpenGL.so'
   'libopus.so'
   'libplacebo.so'
-  'libssl.so'
   'libswscale.so'
   'libva.so'
   'libva-drm.so'
@@ -64,32 +63,39 @@ optdepends=(
 provides=('artemis-qt')
 conflicts=('artemis-qt' 'artemis-qt-git')
 
-_srctree() {
-  realpath "$startdir/../.."
-}
+: "${_source:=git+${url}.git}"
+: "${_ref:=tag=v${pkgver}}"
+source=("artemis::${_source}#${_ref}")
+sha256sums=('SKIP')
 
-# ARTEMIS_PKGVER overrides the version (release builds use the tag). Otherwise
-# it's app/version.txt plus the commit count and hash, so CI builds sort in
-# commit order and below the next tagged release.
-pkgver() {
-  cd "$(_srctree)"
-  if [[ -n ${ARTEMIS_PKGVER:-} ]]; then
-    printf '%s\n' "$ARTEMIS_PKGVER"
-  else
-    printf '%s.r%s.g%s\n' "$(tr -d '\r\n' < app/version.txt)" \
-      "$(git rev-list --count HEAD)" "$(git rev-parse --short=8 HEAD)"
-  fi
+prepare() {
+  cd artemis
+  # Sync first so a reused mirror picks up submodule URL changes in .gitmodules.
+  git submodule sync --recursive
+  git submodule update --init --recursive --depth 1
 }
 
 build() {
-  # Out-of-tree build so the source tree stays clean
+  # Out-of-tree build so the source tree stays clean.
   mkdir -p build
   cd build
-  qmake6 "$(_srctree)/artemis.pro" PREFIX=/usr CONFIG+=release "QMAKE_CXXFLAGS+=-fPIC"
+  qmake6 "$srcdir/artemis/artemis.pro" PREFIX=/usr CONFIG+=release "QMAKE_CXXFLAGS+=-fPIC"
   make
 }
 
 package() {
   cd build
   make INSTALL_ROOT="$pkgdir" install
+
+  local rev=""
+  if [[ -e "$srcdir/artemis/.git" ]]; then
+    rev="$(git -C "$srcdir/artemis" rev-parse --verify 'HEAD^{commit}')"
+  elif [[ -f "$srcdir/artemis/.source-revision" ]]; then
+    rev="$(tr -d '\r\n' < "$srcdir/artemis/.source-revision")"
+  fi
+  if [[ -n "$rev" ]]; then
+    install -dm755 "$pkgdir/usr/share/doc/$pkgname"
+    printf '%s\n' "$rev" > "$pkgdir/usr/share/doc/$pkgname/source-revision"
+    chmod 0644 "$pkgdir/usr/share/doc/$pkgname/source-revision"
+  fi
 }

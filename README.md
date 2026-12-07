@@ -11,7 +11,7 @@ Artemis Qt is built upon the excellent foundation of [**Moonlight Qt**](https://
 - **Enhanced features inspiration** - [Artemis Android](https://github.com/ClassicOldSong/moonlight-android) by [ClassicOldSong](https://github.com/ClassicOldSong)
 - **Server compatibility** - [Apollo](https://github.com/ClassicOldSong/Apollo) and [Sunshine](https://github.com/LizardByte/Sunshine) projects
 
-[![Arch Linux Package](https://github.com/brpjerry/artemis-hyprland/actions/workflows/arch-package.yml/badge.svg?branch=main)](https://github.com/brpjerry/artemis-hyprland/actions/workflows/arch-package.yml)
+[![CI](https://github.com/brpjerry/artemis-hyprland/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/brpjerry/artemis-hyprland/actions/workflows/ci.yml)
 [![Arch package downloads](https://img.shields.io/github/downloads/brpjerry/artemis-hyprland/total)](https://github.com/brpjerry/artemis-hyprland/releases)
 
 ## 💖 Support the Project
@@ -273,12 +273,12 @@ Legend: ✅ Available, 🚧 In Development, 📋 Planned
 - **🎯 Input-Only Mode** - Remote control without video streaming for lightweight scenarios
 
 ### Development Process
-CI builds the Arch Linux x86_64 pacman package on every push to `main` and on
-every pull request (download it from the run's artifacts). Each `v*` tag
-publishes the package to [Releases](https://github.com/brpjerry/artemis-hyprland/releases),
-which also works as a pacman repository; see
-[`packaging/arch/README.md`](packaging/arch/README.md). Other platforms are
-not built in CI.
+CI builds and checks the Arch Linux x86_64 pacman package on every push to `main`
+and on every pull request (download it from the run's artifacts). Each `v*` tag
+(including `vX.Y.Z-2` Arch rebuild tags) publishes the package and `SHA256SUMS`
+to [Releases](https://github.com/brpjerry/artemis-hyprland/releases) for
+installation with `pacman -U`; see [`packaging/arch/README.md`](packaging/arch/README.md).
+Other platforms are not built in CI.
 
 ## 🤝 Contributing
 
